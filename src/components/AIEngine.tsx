@@ -93,6 +93,7 @@ export const AIEngine = memo(({ onPoseDetected, onPoseLost, onStatusChange, pose
       const keypoints = result.landmarks;
       const angles = calculateAngles(keypoints, result.worldLandmarks ?? undefined);
       if (angles) onPoseDetected({ keypoints, angles });
+      else onPoseLost?.();
 
       if (canvas) drawSkeleton(keypoints, canvas);
 
@@ -256,6 +257,7 @@ export const AIEngine = memo(({ onPoseDetected, onPoseLost, onStatusChange, pose
   };
 
   const handleCameraError = () => {
+    onPoseLost?.();
     setIsCameraActive(false);
     setError('Webcam access was denied. Please grant camera permission in your browser.');
     if (onStatusChange) onStatusChange({ isLoaded: isModelLoaded, error: 'Webcam access denied' });

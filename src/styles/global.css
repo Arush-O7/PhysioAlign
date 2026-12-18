@@ -313,12 +313,12 @@ body {
 
 @media (max-width: 860px) {
   .appbar { flex-wrap: wrap; padding: 12px 16px; }
-  .appbar nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .appbar nav::-webkit-scrollbar { display: none; }
+  .appbar nav { order: 3; width: 100%; flex-wrap: wrap; justify-content: center; }
   .navpill { white-space: nowrap; flex-shrink: 0; }
 }
 @media (max-width: 420px) {
-  .navpill { font-size: 13px; padding: 7px 9px; }
+  .appbar { padding-inline: 8px; }
+  .navpill { font-size: 13px; padding: 8px 3px; }
 }
 
 /* Background patterns */

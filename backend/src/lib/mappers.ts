@@ -16,6 +16,12 @@ export function toUser(row: UserRow) {
   };
 }
 
+export function sessionSummary(row: SessionRow) {
+  return `Personalized AI feedback is unavailable.
+
+**${row.pose_name}** · Average score **${row.average_score}%** · Grade **${row.grade}** · Hold time **${row.hold_time_seconds} s**`;
+}
+
 export function toSession(row: SessionRow) {
   return {
     id: row.id,
@@ -27,7 +33,10 @@ export function toSession(row: SessionRow) {
     holdTimeSeconds: row.hold_time_seconds,
     averageScore: row.average_score,
     grade: row.grade,
-    aiCritique: row.ai_critique,
+    // Replace the old canned assessment on read without rewriting patient history.
+    aiCritique: row.ai_critique?.includes('Your core engagement was strong, and you maintained good stability in your torso.')
+      ? sessionSummary(row)
+      : row.ai_critique,
     critiqueStatus: row.critique_status,
     frameLogs: row.frame_logs ?? [],
   };

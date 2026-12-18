@@ -65,6 +65,16 @@ const JOINTS: Record<string, [number, number, number]> = {
   rightAnkle: [L.RIGHT_KNEE, L.RIGHT_ANKLE, L.RIGHT_FOOT_INDEX],
 };
 
+// A visible knee alone cannot give a reliable angle if the ankle is hidden.
+export function canMeasurePose(
+  keypoints: Keypoint[], angles: Record<string, number>, targets: string[], required: string[]
+) {
+  const visible = (index: number) => keypoints[index]?.visibility >= 0.55;
+  return targets.length > 0 &&
+    required.every(name => visible(POSE_LANDMARKS[name as keyof typeof POSE_LANDMARKS])) &&
+    targets.every(name => Number.isFinite(angles[name]) && JOINTS[name]?.every(visible));
+}
+
 /**
  * Joint angles for the whole body. Pass MediaPipe's world landmarks (metres,
  * hip-centred) to get 3D angles. The normalised image landmarks are only a 2D

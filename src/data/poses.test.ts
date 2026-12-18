@@ -53,3 +53,10 @@ describe('evaluatePose', () => {
     expect(evaluatePose('nope', {}).score).toBe(0);
   });
 });
+
+it('gives each measured joint a distinct label within its pose', () => {
+  for (const pose of POSES) {
+    const labels = Object.values(pose.targetAngles).map(target => target!.label);
+    expect(new Set(labels).size, pose.name).toBe(labels.length);
+  }
+});

@@ -65,6 +65,14 @@ export default function App() {
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    setEmail('');
+    setPassword('');
+    setName('');
+    setFormMode('signin');
+    setFormError('');
+  }, [pathname, isSignedIn]);
+
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
@@ -407,7 +415,7 @@ export default function App() {
             <div style={{ display: 'flex', width: '100%', border: 'var(--bw) solid var(--line)', borderRadius: '12px', overflow: 'hidden' }}>
               <button
                 type="button"
-                onClick={() => { setFormMode('signin'); setFormError(''); }}
+                onClick={() => { setFormMode('signin'); setPassword(''); setFormError(''); }}
                 aria-pressed={formMode === 'signin'}
                 style={{
                   flex: 1,
@@ -426,7 +434,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => { setFormMode('signup'); setFormError(''); }}
+                onClick={() => { setFormMode('signup'); setPassword(''); setFormError(''); }}
                 aria-pressed={formMode === 'signup'}
                 style={{
                   flex: 1,

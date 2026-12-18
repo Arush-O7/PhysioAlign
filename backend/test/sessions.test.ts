@@ -18,6 +18,8 @@ describe.skipIf(!hasDatabase)('sessions', () => {
     const done = await c.get('/api/sessions/bg-1');
     expect(done.body.critiqueStatus).toBe('ready');
     expect(done.body.aiCritique).toContain('Tree Pose');
+    expect(done.body.aiCritique).toContain('Personalized AI feedback is unavailable');
+    expect(done.body.aiCritique).not.toContain('core engagement');
     expect(done.body.frameLogs).toHaveLength(3);
   });
 
@@ -39,6 +41,9 @@ describe.skipIf(!hasDatabase)('sessions', () => {
   it('validates the session payload', async () => {
     const { c } = await signup();
     await completeProfile(c);
+    expect((await c.post('/api/sessions', sessionPayload({ frameLogs: [] }))).status).toBe(400);
+    const emptyFrames = sessionPayload().frameLogs.map(frame => ({ ...frame, angles: {} }));
+    expect((await c.post('/api/sessions', sessionPayload({ frameLogs: emptyFrames }))).status).toBe(400);
     const bad = await c.post('/api/sessions', sessionPayload({ holdTimeSeconds: 10, durationSeconds: 5 }));
     expect(bad.status).toBe(400);
     expect(bad.body.error).toMatch(/holdTimeSeconds/);

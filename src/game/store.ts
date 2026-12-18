@@ -177,7 +177,7 @@ class PhysioStore {
   }
 
   updateSessionLogs(frameLog: { timestamp: number; score: number; angles: Record<string, number>; feedbackMessage: string }) {
-    if (!this.state.activeSession) return;
+    if (!this.state.activeSession || !Object.keys(frameLog.angles).length) return;
 
     const updatedLogs = [...this.state.activeSession.frameLogs, frameLog];
     
@@ -219,7 +219,7 @@ class PhysioStore {
   // saves the session, then waits for the critique that the server writes in the background
   async completeActiveSession() {
     const session = this.state.activeSession;
-    if (!session) return;
+    if (!session?.frameLogs.length) return;
 
     this.state = {
       ...this.state,

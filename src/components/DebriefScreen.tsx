@@ -235,7 +235,7 @@ export function DebriefScreen() {
         <div className="debrief-report paper">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderBottom: 'var(--bw) solid var(--line)', paddingBottom: 10, marginBottom: 14 }}>
             <Doodle kind="star" size={24} color="var(--butter)" />
-            <h3 style={{ fontSize: 20, fontWeight: 900 }}>AI Attending Grader Critique</h3>
+            <h3 style={{ fontSize: 20, fontWeight: 900 }}>Session feedback</h3>
           </div>
 
           {activeSession.critiqueStatus === 'saving' || activeSession.critiqueStatus === 'pending' ? (

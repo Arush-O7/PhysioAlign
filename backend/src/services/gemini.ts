@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { config } from '../config.js';
 import type { FrameLog, SessionRow, UserRow } from '../lib/types.js';
-import { toSession } from '../lib/mappers.js';
+import { sessionSummary, toSession } from '../lib/mappers.js';
 
 const PRIMARY_MODEL = 'gemini-2.5-flash';
 const LITE_MODEL = 'gemini-2.5-flash-lite';
@@ -47,27 +47,8 @@ async function generate(systemInstruction: string, prompt: string): Promise<stri
   throw lastError;
 }
 
-export function placeholderCritique(session: Pick<SessionRow, 'pose_name' | 'average_score' | 'grade' | 'hold_time_seconds'>) {
-  return `
-### 1. Biomechanical Analysis
-Your practice of **${session.pose_name}** was analyzed with an overall accuracy of **${session.average_score}%**, earning a Grade **${session.grade}**.
-- **Strengths**: Your core engagement was strong, and you maintained good stability in your torso.
-- **Deviations**: Some joint angles fluctuated during the hold, which usually points to fatigue or small balance shifts.
-
-### 2. Anatomical Alignment Cues
-- **Ground down**: Press through all four corners of your feet for a stable base.
-- **Shoulder relaxation**: Roll your shoulders back and down, away from your ears.
-- **Maintain focus**: Keep your gaze (Drishti) on one fixed point.
-
-### 3. Personal Wellness Advice & Safety
-Holding the pose for **${session.hold_time_seconds} seconds** is a solid effort. Focus on alignment over depth, and back out gently if you feel any pinching in the knee or lower back.
-
-*PhysioAlign Attending Coach*
-`;
-}
-
 export async function generateCritique(session: SessionRow, user: Profile): Promise<string> {
-  if (!genAI) return placeholderCritique(session);
+  if (!genAI) return sessionSummary(session);
 
   const corrections = Array.from(
     new Set((session.frame_logs || []).map((log: FrameLog) => log.feedbackMessage).filter(Boolean))

@@ -27,7 +27,7 @@ const FAQS = [
   },
   {
     q: 'What does the AI Attending Coach do?',
-    a: 'Once you complete a pose evaluation, your metrics (hold times, joint angles, deviations) are analyzed by Google Gemini AI. It acts as a clinical physical therapist, generating a structured report card, awarding a grade (A, B, C, or F), and providing safe anatomical alignment cues.',
+    a: 'PhysioAlign calculates your grade from your average score across tracked frames. When available, Google Gemini uses your session metrics to suggest adjustments for your next practice.',
   },
   {
     q: 'Who are the three specialized AI Yoga Coaches?',
@@ -43,7 +43,7 @@ const FEATURES = [
   { icon: Camera, fill: 'var(--mint)', title: 'Joint tracking through your webcam', body: 'MediaPipe tracks 33 points on your body and checks joint angles and symmetry while you hold a pose. It runs in your browser, so the video stays on your device.' },
   { icon: HeartPulse, fill: 'var(--rose)', title: 'A daily pain and stiffness log', body: 'Log how your joints feel today on a 1 to 10 scale and the day’s stretches, cues and pose variations adapt to it.' },
   { icon: CheckCircle, fill: 'var(--butter)', title: 'A checklist for the day', body: 'Pose targets, water and breathing habits in one list, with a progress bar as you tick them off.' },
-  { icon: Sparkles, fill: 'var(--peach)', title: 'A graded report after every hold', body: 'Gemini reads your hold time, scores and deviations, gives the session a grade and writes the cues to fix next time.' },
+  { icon: Sparkles, fill: 'var(--peach)', title: 'A graded report after every hold', body: 'Review your hold time, average score and grade, plus personalized tips when AI feedback is available.' },
   { icon: MessageSquare, fill: 'var(--sky)', title: 'Three coaches to ask', body: 'Anya for breathing and alignment, Rocky for core strength, Dr. Maya for injury rehab and modifications.' },
   { icon: TrendingUp, fill: 'var(--cream-2)', title: 'Progress charts', body: 'See how your accuracy, hold times and individual poses change over time, session by session.' },
 ];

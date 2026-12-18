@@ -37,12 +37,13 @@ export const sessionSchema = z
     poseId: z.string().min(1).max(64),
     poseName: z.string().min(1).max(120),
     date: z.number().int().positive(),
-    durationSeconds: z.number().int().min(0).max(4 * 60 * 60),
+    durationSeconds: z.number().int().min(1).max(4 * 60 * 60),
     holdTimeSeconds: z.number().int().min(0),
     averageScore: z.number().min(0).max(100),
     grade: z.enum(['A', 'B', 'C', 'F']),
     // one log per second, so this covers a four hour session
-    frameLogs: z.array(frameLog).max(4 * 60 * 60),
+    frameLogs: z.array(frameLog).min(1).max(4 * 60 * 60)
+      .refine(logs => logs.some(log => Object.keys(log.angles).length > 0), 'No pose measurements recorded'),
   })
   .refine((s) => s.holdTimeSeconds <= s.durationSeconds, 'holdTimeSeconds cannot exceed durationSeconds');
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateAngles, getAngle, Keypoint } from './angleCalculations';
+import { canMeasurePose, calculateAngles, getAngle, Keypoint } from './angleCalculations';
 
 const p = (x: number, y: number, z = 0): Keypoint => ({ x, y, z, visibility: 1 });
 
@@ -39,4 +39,15 @@ describe('calculateAngles', () => {
     expect(calculateAngles(flat, world)!.leftKnee).toBe(90);
     expect(Object.keys(calculateAngles(flat)!)).toHaveLength(10);
   });
+});
+
+it('requires a finite angle and all landmarks used to measure it', () => {
+  const points = Array.from({ length: 33 }, (_, i) => p(i, i));
+  const measurable = (leftKnee: number) => canMeasurePose(points, { leftKnee }, ['leftKnee'], ['LEFT_HIP']);
+  expect(measurable(170)).toBe(true);
+  expect(measurable(NaN)).toBe(false);
+  points[27].visibility = 0.2;
+  expect(measurable(170)).toBe(false);
+  points.length = 26;
+  expect(measurable(170)).toBe(false);
 });

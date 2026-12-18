@@ -3,7 +3,7 @@ import { store, useActiveSession, useActivePoseId, useUserData } from '../game/s
 import { getPoseById, evaluatePose, PoseFeedback } from '../data/poses';
 import { AIEngine } from './AIEngine';
 import { playAudioCue, speakFeedback } from '../utils/audioFeedback';
-import { Keypoint } from '../utils/angleCalculations';
+import { canMeasurePose, Keypoint } from '../utils/angleCalculations';
 import { TopBar } from './primitives';
 import { AngleSmoother, Stabilizer } from '../utils/smoothing';
 import { celebrate } from '../utils/celebrate';
@@ -39,7 +39,7 @@ export function SessionScreen() {
   const stabilizerRef = useRef(
     new Stabilizer<PoseFeedback>((f) => `${f.severity}|${(f.corrections[0] || '').split(':')[0]}`, 250)
   );
-  const poseDataRef = useRef<{ angles: Record<string, number>; feedbackMessage: string; score: number } | null>(null);
+  const poseDataRef = useRef<{ capturedAt: number; angles: Record<string, number>; feedbackMessage: string; score: number } | null>(null);
 
   useEffect(() => {
     if (pose) {
@@ -53,11 +53,31 @@ export function SessionScreen() {
     };
   }, [activePoseId, prescribedTargetHold]);
 
+  const handlePoseLost = useCallback(() => {
+    // otherwise the timer keeps logging the last good frame and hold time keeps going up
+    poseDataRef.current = null;
+    smootherRef.current.reset();
+    stabilizerRef.current.reset();
+    setFeedback(null);
+    setIsCalibrating(true);
+  }, []);
+
+  useEffect(() => {
+    if (isCalibrating) return;
+    const watchdog = setInterval(() => {
+      const frame = poseDataRef.current;
+      if (frame && performance.now() - frame.capturedAt >= 1000) handlePoseLost();
+    }, 250);
+    return () => clearInterval(watchdog);
+  }, [isCalibrating, handlePoseLost]);
+
   useEffect(() => {
     if (sessionActive) {
+      let lastSample = performance.now();
       timerRef.current = setInterval(() => {
         const currentData = poseDataRef.current;
-        if (currentData) {
+        if (currentData && currentData.capturedAt > lastSample && performance.now() - currentData.capturedAt < 1000) {
+          lastSample = currentData.capturedAt;
           store.updateSessionLogs({
             timestamp: Date.now(),
             score: currentData.score,
@@ -77,13 +97,6 @@ export function SessionScreen() {
             playAudioCue('warning');
             lastStateSeverityRef.current = 'error';
           }
-        } else {
-          store.updateSessionLogs({
-            timestamp: Date.now(),
-            score: 0,
-            angles: {},
-            feedbackMessage: 'Step back into camera frame',
-          });
         }
       }, 1000);
     } else {
@@ -115,36 +128,8 @@ export function SessionScreen() {
   const handlePoseDetected = useCallback((data: { keypoints: Keypoint[]; angles: Record<string, number> }) => {
     if (!pose) return;
 
-    const missingJoints: string[] = [];
-    const indexMap: Record<string, number> = {
-      LEFT_SHOULDER: 11, RIGHT_SHOULDER: 12,
-      LEFT_ELBOW: 13, RIGHT_ELBOW: 14,
-      LEFT_WRIST: 15, RIGHT_WRIST: 16,
-      LEFT_HIP: 23, RIGHT_HIP: 24,
-      LEFT_KNEE: 25, RIGHT_KNEE: 26,
-      LEFT_ANKLE: 27, RIGHT_ANKLE: 28
-    };
-
-    pose.visibilityRequirements.forEach(joint => {
-      const idx = indexMap[joint];
-      if (data.keypoints[idx] && data.keypoints[idx].visibility < 0.55) {
-        missingJoints.push(joint.toLowerCase().replace('_', ' '));
-      }
-    });
-
-    if (missingJoints.length > 2) {
-      setIsCalibrating(true);
-      smootherRef.current.reset();
-      stabilizerRef.current.reset();
-      const calibrateFeedback: PoseFeedback = {
-        score: 0,
-        corrections: ['Step back so your full body is visible in the frame.'],
-        feedback: 'Positioning: Step back.',
-        severity: 'error',
-        jointDeviations: {}
-      };
-      setFeedback(calibrateFeedback);
-      poseDataRef.current = { angles: {}, feedbackMessage: 'Body out of frame', score: 0 };
+    if (!canMeasurePose(data.keypoints, data.angles, Object.keys(pose.targetAngles), pose.visibilityRequirements)) {
+      handlePoseLost();
       return;
     }
 
@@ -160,6 +145,7 @@ export function SessionScreen() {
     setFeedback(evaluation);
 
     poseDataRef.current = {
+      capturedAt: now,
       angles,
       feedbackMessage: live.corrections[0] || 'Perfect Alignment',
       score: live.score
@@ -183,17 +169,10 @@ export function SessionScreen() {
         }
       }
     }
-  }, [pose]);
-
-  const handlePoseLost = useCallback(() => {
-    // otherwise the timer keeps logging the last good frame and hold time keeps going up
-    poseDataRef.current = null;
-    smootherRef.current.reset();
-    stabilizerRef.current.reset();
-    setIsCalibrating(true);
-  }, []);
+  }, [pose, handlePoseLost]);
 
   const handleStart = () => {
+    if (!poseDataRef.current || performance.now() - poseDataRef.current.capturedAt >= 1000) return;
     setSessionActive(true);
     speakFeedback('Starting practice. Align your joints.');
   };
@@ -205,7 +184,7 @@ export function SessionScreen() {
 
   const handleFinish = async () => {
     setSessionActive(false);
-    if (!activeSession || !userId) return;
+    if (!activeSession?.frameLogs.length || !userId) return;
 
     setIsAnalyzing(true);
     speakFeedback('Saving posture metrics. Preparing report.');
@@ -315,7 +294,7 @@ export function SessionScreen() {
           <div className="plush" style={{ padding: 18, background: 'var(--surface)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
               {!sessionActive ? (
-                <button onClick={handleStart} className="btn-plush mint" style={{ padding: '8px 16px', fontSize: 15 }}>
+                <button onClick={handleStart} disabled={isCalibrating} className="btn-plush mint" style={{ padding: '8px 16px', fontSize: 15 }}>
                   <Play size={16} aria-hidden="true" /> Start hold
                 </button>
               ) : (
@@ -434,7 +413,7 @@ export function SessionScreen() {
               </div>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 800 }}>
-                  {isCalibrating ? 'Calibrating Position' : feedback?.severity === 'success' ? 'Perfect Alignment!' : 'Adjustment Cues'}
+                  {isCalibrating ? (sessionActive ? 'Tracking paused' : 'Waiting for camera tracking') : feedback?.severity === 'success' ? 'Perfect Alignment!' : 'Adjustment Cues'}
                 </h3>
                 <p style={{ fontSize: 14, fontWeight: 700, marginTop: 4, lineHeight: 1.4 }}>
                   {isCalibrating 

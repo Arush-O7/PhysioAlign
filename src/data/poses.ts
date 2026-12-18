@@ -23,8 +23,8 @@ export const POSES: PoseConfig[] = [
     targetAngles: {
       leftKnee: { min: 155, max: 180, optimal: 175, label: 'Standing Leg (Knee)' },
       rightKnee: { min: 35, max: 80, optimal: 55, label: 'Bent Leg (Knee)' },
-      leftShoulder: { min: 145, max: 180, optimal: 170, label: 'Shoulder Extension' },
-      rightShoulder: { min: 145, max: 180, optimal: 170, label: 'Shoulder Extension' }
+      leftShoulder: { min: 145, max: 180, optimal: 170, label: 'Left Shoulder Extension' },
+      rightShoulder: { min: 145, max: 180, optimal: 170, label: 'Right Shoulder Extension' }
     },
     image: '/poses/tree-pose.jpg'
   },
@@ -77,10 +77,10 @@ export const POSES: PoseConfig[] = [
     ],
     visibilityRequirements: ['LEFT_KNEE', 'RIGHT_KNEE', 'LEFT_HIP', 'RIGHT_HIP', 'LEFT_SHOULDER', 'RIGHT_SHOULDER', 'LEFT_ELBOW', 'RIGHT_ELBOW'],
     targetAngles: {
-      leftHip: { min: 65, max: 95, optimal: 80, label: 'Hip Flexion' },
-      rightHip: { min: 65, max: 95, optimal: 80, label: 'Hip Flexion' },
-      leftKnee: { min: 160, max: 180, optimal: 175, label: 'Knee Extension' },
-      rightKnee: { min: 160, max: 180, optimal: 175, label: 'Knee Extension' },
+      leftHip: { min: 65, max: 95, optimal: 80, label: 'Left Hip Flexion' },
+      rightHip: { min: 65, max: 95, optimal: 80, label: 'Right Hip Flexion' },
+      leftKnee: { min: 160, max: 180, optimal: 175, label: 'Left Knee Extension' },
+      rightKnee: { min: 160, max: 180, optimal: 175, label: 'Right Knee Extension' },
       leftElbow: { min: 165, max: 180, optimal: 175, label: 'Left Arm Extension' },
       rightElbow: { min: 165, max: 180, optimal: 175, label: 'Right Arm Extension' }
     },
@@ -106,12 +106,12 @@ export const POSES: PoseConfig[] = [
     ],
     visibilityRequirements: ['LEFT_HIP', 'RIGHT_HIP', 'LEFT_SHOULDER', 'RIGHT_SHOULDER', 'LEFT_ELBOW', 'RIGHT_ELBOW'],
     targetAngles: {
-      leftHip: { min: 145, max: 180, optimal: 165, label: 'Hip Extension' },
-      rightHip: { min: 145, max: 180, optimal: 165, label: 'Hip Extension' },
+      leftHip: { min: 145, max: 180, optimal: 165, label: 'Left Hip Extension' },
+      rightHip: { min: 145, max: 180, optimal: 165, label: 'Right Hip Extension' },
       leftElbow: { min: 110, max: 145, optimal: 130, label: 'Left Elbow Bend' },
       rightElbow: { min: 110, max: 145, optimal: 130, label: 'Right Elbow Bend' },
-      leftShoulder: { min: 35, max: 75, optimal: 55, label: 'Chest Opening' },
-      rightShoulder: { min: 35, max: 75, optimal: 55, label: 'Chest Opening' }
+      leftShoulder: { min: 35, max: 75, optimal: 55, label: 'Left Chest Opening' },
+      rightShoulder: { min: 35, max: 75, optimal: 55, label: 'Right Chest Opening' }
     },
     image: '/poses/cobra-pose.jpg'
   },
