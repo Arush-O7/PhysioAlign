@@ -1,25 +1,15 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, type GenerativeModel, type GenerateContentResult } from '@google/generative-ai';
 import { config } from '../config.js';
 import type { FrameLog, SessionRow, UserRow } from '../lib/types.js';
 import { sessionSummary, toSession } from '../lib/mappers.js';
 
-const PRIMARY_MODEL = 'gemini-2.5-flash';
-const LITE_MODEL = 'gemini-2.5-flash-lite';
+const PRIMARY_MODEL = 'gemini-3.1-flash-lite';
+const BACKUP_MODEL = 'gemini-3.5-flash-lite';
 
 const genAI = config.geminiApiKey ? new GoogleGenerativeAI(config.geminiApiKey) : null;
 export const geminiEnabled = !!genAI;
 
-const REQUEST_TIMEOUT_MS = 25000;
-
-/** rejects if the model hasn't answered in time, so callers can fall back */
-function withTimeout<T>(work: Promise<T>, label: string): Promise<T> {
-  return Promise.race([
-    work,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`${label} timed out after ${REQUEST_TIMEOUT_MS}ms`)), REQUEST_TIMEOUT_MS)
-    ),
-  ]);
-}
+const REQUEST_TIMEOUT_MS = 15000;
 
 type Profile = Pick<UserRow, 'name' | 'age' | 'experience' | 'goal'>;
 
@@ -30,21 +20,40 @@ Trainee Profile:
 - Yoga Experience: ${user.experience}
 - Goal: ${user.goal}`;
 
-// tries the main model, then the lite one. throws if both fail so the caller can decide what to do
-async function generate(systemInstruction: string, prompt: string): Promise<string> {
+// Abort slow requests before switching models. Never log prompts or SDK error bodies.
+async function withFallback(
+  systemInstruction: string,
+  request: (model: GenerativeModel, signal: AbortSignal) => Promise<GenerateContentResult>
+): Promise<string> {
   if (!genAI) throw new Error('Gemini is not configured');
-  let lastError: unknown;
-  for (const modelId of [PRIMARY_MODEL, LITE_MODEL]) {
+  const attempts = [PRIMARY_MODEL, BACKUP_MODEL];
+  for (const modelId of attempts) {
+    const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     try {
       const model = genAI.getGenerativeModel({ model: modelId, systemInstruction });
-      const result = await withTimeout(model.generateContent(prompt), `${modelId} generate`);
-      return result.response.text();
+      const { response } = await request(model, signal);
+      const reason = response.candidates?.[0]?.finishReason;
+      if (response.promptFeedback?.blockReason || (reason && reason !== 'STOP' && reason !== 'MAX_TOKENS')) {
+        break;
+      }
+      const text = response.text().trim();
+      if (text && reason !== 'MAX_TOKENS') return text;
+      console.warn(`[gemini] ${modelId} returned an incomplete answer`);
     } catch (error) {
-      lastError = error;
-      console.warn(`[gemini] ${modelId} failed:`, (error as Error).message);
+      const status = (error as { status?: number })?.status;
+      console.warn(`[gemini] ${modelId} failed`, signal.aborted ? 'timeout' : status ?? 'request error');
+      // Retry the primary once if the backup service is also temporarily unavailable.
+      if (modelId === BACKUP_MODEL && status && [500, 502, 503, 504].includes(status)) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        attempts.push(PRIMARY_MODEL);
+      }
     }
   }
-  throw lastError;
+  throw new Error('Gemini could not generate a complete response');
+}
+
+function generate(systemInstruction: string, prompt: string) {
+  return withFallback(systemInstruction, (model, signal) => model.generateContent(prompt, { signal }));
 }
 
 export async function generateCritique(session: SessionRow, user: Profile): Promise<string> {
@@ -60,7 +69,7 @@ Role: You are an expert Clinical Yoga Therapist, Sports Biomechanics Specialist,
 ${traineeProfile(user)}
 
 Core Directives:
-1. Give clinically accurate critiques of joint angles, alignment and weight distribution.
+1. Base observations only on the metrics and corrections provided. Do not infer muscle activation, fatigue, weight distribution, or injury from a score.
 2. Be encouraging and supportive but professional.
 3. Use markdown headings and bullet points, and highlight key anatomical terms.
 4. Given their goal (${user.goal}) and age (${user.age}), include precautions against joint injury.
@@ -72,16 +81,16 @@ TASK: Generate an OSCE-style yoga pose evaluation report.
 Session Details:
 - Practiced Pose: ${session.pose_name}
 - Total Session Time: ${session.duration_seconds} seconds
-- Hold Time in Good Form: ${session.hold_time_seconds} seconds
+- Cumulative time in good form (not necessarily consecutive): ${session.hold_time_seconds} seconds
 - Average Accuracy Score: ${session.average_score}/100
 - Overall Grade: ${session.grade}
 
 Corrections detected in real time:
-${corrections.length ? corrections.map((c) => `- ${c}`).join('\n') : '- None (good posture throughout)'}
+${corrections.length ? corrections.map((c) => `- ${c}`).join('\n') : '- No corrections recorded'}
 
 Write these sections:
 ### 1. Biomechanical Analysis
-Which muscles were engaged, which joint angles were held well, and which deviations occurred.
+Summarize the recorded hold time, score and any measured deviations. State what cannot be assessed.
 
 ### 2. Anatomical Alignment Cues
 2-3 specific physical cues for next time.
@@ -114,7 +123,7 @@ export async function askCoach(
   user: Profile
 ): Promise<string> {
   if (!genAI) {
-    return "Hi! No Gemini API key is configured on the server, so I'm running in offline demo mode. Add GEMINI_API_KEY to enable live answers.";
+    return 'Coach chat is currently unavailable.';
   }
 
   const systemInstruction = `${COACH_PROMPTS[coachId]}
@@ -128,28 +137,22 @@ Respond with their age and experience in mind. Be concise and friendly, and use 
   while (turns.length && turns[0].role === 'model') turns.shift();
   if (turns.length && turns[turns.length - 1].role === 'user') turns = turns.slice(0, -1);
 
-  let lastError: any;
-  for (const modelId of [PRIMARY_MODEL, LITE_MODEL]) {
-    try {
-      const chat = genAI
-        .getGenerativeModel({ model: modelId, systemInstruction })
-        .startChat({ history: turns, generationConfig: { maxOutputTokens: 1000, temperature: 0.7 } });
-      const result = await withTimeout(chat.sendMessage(message), `${modelId} chat`);
-      return result.response.text();
-    } catch (error) {
-      lastError = error;
-    }
+  try {
+    return await withFallback(systemInstruction, (model, signal) => {
+      const chat = model.startChat({ history: turns, generationConfig: { maxOutputTokens: 2048, temperature: 0.7 } });
+      return chat.sendMessage(message, { signal });
+    });
+  } catch {
+    return 'Coach chat is temporarily unavailable. Please try again in a moment.';
   }
-  console.error('[gemini] Coach chat failed:', lastError?.message);
-  return String(lastError?.message).includes('429')
-    ? "I've hit my daily limit, please try again tomorrow."
-    : "Oops, I couldn't connect just now. Try again in a moment.";
 }
 
 export async function doctorInsight(patient: Profile, sessions: SessionRow[]): Promise<string> {
   if (!genAI) {
-    return '<p><strong>[Demo Mode]</strong> Reviewing patient history. Recommend focus on core stability, knee alignment during standing poses, and gradual hold extensions.</p>';
+    return '<p>AI reports are currently unavailable.</p>';
   }
+
+  if (!sessions.length) return '<p>No recorded sessions are available to summarize.</p>';
 
   const history = sessions
     .map(toSession)
@@ -160,12 +163,12 @@ export async function doctorInsight(patient: Profile, sessions: SessionRow[]): P
 Write a clinical physical therapy report card for this patient:
 ${traineeProfile(patient)}
 
-Recent practice history (last 5 sessions):
-${history || 'No sessions logged yet.'}
+Recent practice history (exact session count: ${sessions.length}). Hold times are cumulative, not continuous. Do not infer trends from a single session.
+${history}
 
 Write 2 paragraphs:
-1. Biomechanical summary of their hold stability, noting fatigue trends or joint risk.
-2. A prescriptive plan with target angles or pose modifications matching their goal (${patient.goal}).
+1. Summarize only recorded scores and hold times. Do not infer fatigue, injury, joint risk or stability from these aggregates.
+2. Suggest follow-up questions for the clinician based on their goal (${patient.goal}).
 
 Format as clean HTML using <h4>, <p>, <strong>, <ul> and <li>. No markdown fences.`;
 
@@ -175,6 +178,6 @@ Format as clean HTML using <h4>, <p>, <strong>, <ul> and <li>. No markdown fence
       prompt
     );
   } catch {
-    return '<p>Failed to generate the insight report. Recommendation: continue daily sessions at low intensity and avoid over-flexing the knees.</p>';
+    return '<p>The AI report is temporarily unavailable. Please try again in a moment.</p>';
   }
 }
